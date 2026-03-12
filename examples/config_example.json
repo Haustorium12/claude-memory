@@ -1,0 +1,40 @@
+{
+  "index_paths": [
+    {"path": "/home/you/notes", "depth": 3},
+    {"path": "/home/you/projects/myapp/docs", "depth": 2}
+  ],
+  "index_extensions": [".md"],
+  "skip_dirs": ["chromadb", ".git", "node_modules", "__pycache__", ".obsidian"],
+  "chunk_size_words": 400,
+  "chunk_overlap_words": 80,
+  "vector_weight": 0.70,
+  "keyword_weight": 0.30,
+  "decay_half_life_days": 30,
+  "evergreen_patterns": [
+    "README.md",
+    "CLAUDE.md",
+    "ARCHITECTURE.md",
+    "decisions/",
+    "people/",
+    "config.json"
+  ],
+  "categories": [
+    "project",
+    "reference",
+    "daily",
+    "config",
+    "archive",
+    "other"
+  ],
+  "category_rules": [
+    {"pattern": "/daily/", "category": "daily"},
+    {"pattern": "/journal/", "category": "daily"},
+    {"pattern": "config", "category": "config"},
+    {"pattern": "archive", "category": "archive"},
+    {"pattern": "reference", "category": "reference"},
+    {"pattern": "/docs/", "category": "reference"}
+  ],
+  "default_category": "other",
+  "default_n_results": 8,
+  "collection_name": "claude_memory"
+}
