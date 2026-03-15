@@ -261,6 +261,107 @@ record_access("/path/to/file.md", config)  # Track retrieval
 show_access_stats(config)                   # Display stats
 ```
 
+## Optional Modules
+
+Three optional modules extend the core memory system with additional capabilities. They have no extra dependencies beyond what's already required.
+
+### Compaction Watcher
+
+Claude Code periodically compresses its conversation context when the window fills up. This is the #1 cause of AI amnesia -- your assistant suddenly forgets everything you discussed. The compaction watcher monitors for these events so you can track when they happen and correlate them with lost context.
+
+```bash
+claude-memory compaction --watch          # Monitor in real-time (blocking)
+claude-memory compaction --scan           # Scan past conversations for events
+claude-memory compaction --stats          # Show compaction statistics
+claude-memory compaction --log            # Show the event log
+```
+
+The watcher detects compaction by monitoring Claude Code's JSONL conversation files for significant size drops (>20%). Each event is logged with timestamp, project, and size delta.
+
+```python
+from claude_memory.extras.compaction_watcher import (
+    watch_compactions, scan_for_compactions, get_compaction_stats,
+)
+
+# Scan for past events
+events = scan_for_compactions()
+
+# Watch in real-time with a callback
+def on_compaction(event):
+    print(f"Compaction detected! {event['drop_percent']}% size drop")
+
+watch_compactions(interval=30, callback=on_compaction)
+```
+
+### Context Compression Language (CCL)
+
+CCL is a shorthand notation system that compresses natural language instructions into a compact format that LLMs can still interpret. Useful for system prompts, CLAUDE.md files, and any context that gets loaded into every conversation.
+
+Four compression tiers:
+- **T0** -- Full English (no compression)
+- **T1** -- Light: abbreviations, dropped articles (30-40% savings)
+- **T2** -- Medium: symbols, arrows, compressed structure (50-60% savings)
+- **T3** -- Heavy: maximum density, telegraphic (65-75% savings)
+
+```bash
+claude-memory ccl --analyze CLAUDE.md             # Show savings per tier
+claude-memory ccl --encode CLAUDE.md --tier 2     # Compress to T2
+claude-memory ccl --encode CLAUDE.md -o out.md    # Save compressed output
+claude-memory ccl --decode compressed.md          # Expand back to English
+claude-memory ccl --dict                          # Show compression dictionary
+```
+
+The key insight: LLMs are trained on enough internet text that they can decode most common abbreviations. `"wr->VLT"` is unambiguous to Claude when `"vault"` is defined earlier in the context.
+
+```python
+from claude_memory.extras.ccl import encode, decode, analyze
+
+# Compress text
+original = "Always write important decisions to the vault immediately."
+compressed = encode(original, tier=2)
+# Result: "@ wr [!] decisions->VLT NOW."
+
+# Analyze savings
+stats = analyze(original, tier=2)
+print(f"Token savings: {stats['token_savings_percent']}%")
+```
+
+### Vault Sync
+
+Multi-machine memory synchronization via cloud folders (OneDrive, Dropbox, Google Drive, iCloud). Designate a cloud-synced folder as your "vault" -- the shared source of truth between machines.
+
+```bash
+claude-memory vault --init ~/OneDrive/claude-vault  # Set vault path
+claude-memory vault --status                         # Compare local vs vault
+claude-memory vault --push                           # Push local to vault
+claude-memory vault --pull                           # Pull vault to local
+claude-memory vault --sync                           # Bidirectional (newer wins)
+claude-memory vault --sync --dry-run                 # Preview without changes
+```
+
+The sync covers daily logs, weekly/monthly/quarterly/yearly notes, and metadata files. Strategy: newer file wins for conflicts, new files copy to the other side.
+
+```python
+from claude_memory.extras.vault_sync import (
+    init_vault, sync_to_vault, sync_from_vault,
+    bidirectional_sync, get_sync_status, append_to_changelog,
+)
+
+# Initialize vault
+init_vault("~/OneDrive/claude-vault")
+
+# Check status
+status = get_sync_status()
+print(f"Files to push: {len(status['local_only'])}")
+print(f"Files to pull: {len(status['vault_only'])}")
+
+# Sync
+bidirectional_sync()
+
+# Log to vault changelog
+append_to_changelog("Shipped new auth flow")
+```
+
 ## The Backstory: Convergent Evolution
 
 This project started as a personal filing system -- a way to organize notes, research, and project context so that each new Claude Code session could pick up where the last one left off. The architecture was simple: structured markdown files, a vector index for semantic search, and daily logs for session continuity.

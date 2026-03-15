@@ -20,6 +20,21 @@ Usage:
     claude-memory periodic --load             # load week + month context
     claude-memory periodic --all              # show all current period notes
     claude-memory init                        # initialize config + directories
+
+Optional modules (extras):
+    claude-memory compaction --watch          # watch for compaction events
+    claude-memory compaction --scan           # scan past conversations
+    claude-memory compaction --stats          # compaction statistics
+    claude-memory compaction --log            # show compaction log
+    claude-memory ccl --encode file.md        # compress with CCL
+    claude-memory ccl --decode file.md        # expand CCL back to English
+    claude-memory ccl --analyze file.md       # show token savings
+    claude-memory ccl --dict                  # show compression dictionary
+    claude-memory vault --status              # show sync status
+    claude-memory vault --push                # push local to vault
+    claude-memory vault --pull                # pull vault to local
+    claude-memory vault --sync                # bidirectional sync
+    claude-memory vault --init /path          # set vault path
 """
 
 import sys
@@ -64,6 +79,128 @@ def cmd_access_stats(args):
     """Handle the access-stats subcommand."""
     config = get_config()
     show_access_stats(config)
+
+
+# --- Optional module commands ---
+
+def cmd_compaction(args):
+    """Handle the compaction subcommand (optional module)."""
+    from .extras.compaction_watcher import (
+        scan_for_compactions, watch_compactions,
+        show_compaction_stats, show_compaction_log,
+    )
+    config = get_config()
+
+    if "--watch" in args:
+        watch_compactions(config=config)
+    elif "--scan" in args:
+        events = scan_for_compactions(config=config)
+        if events:
+            safe_print(f"Found {len(events)} compaction events:")
+            for e in events:
+                safe_print(f"  [{e['timestamp'][:19]}] {e['project']} -- {e['type']}")
+        else:
+            safe_print("No compaction events found in conversation files.")
+    elif "--stats" in args:
+        show_compaction_stats(config=config)
+    elif "--log" in args:
+        show_compaction_log(config=config)
+    else:
+        safe_print("Usage: claude-memory compaction [--watch|--scan|--stats|--log]")
+        safe_print("")
+        safe_print("  --watch    Monitor for compaction events in real-time")
+        safe_print("  --scan     Scan conversation files for past compaction events")
+        safe_print("  --stats    Show compaction statistics")
+        safe_print("  --log      Show the compaction event log")
+
+
+def cmd_ccl(args):
+    """Handle the ccl subcommand (optional module)."""
+    from .extras.ccl import encode_file, decode_file, show_analysis, show_dictionary
+
+    tier = 2
+    if "--tier" in args:
+        idx = args.index("--tier")
+        if idx + 1 < len(args):
+            tier = int(args[idx + 1])
+            args.pop(idx)
+            args.pop(idx)
+
+    if "--encode" in args:
+        idx = args.index("--encode")
+        if idx + 1 < len(args):
+            input_path = args[idx + 1]
+            output_path = None
+            if "-o" in args:
+                oidx = args.index("-o")
+                if oidx + 1 < len(args):
+                    output_path = args[oidx + 1]
+            encode_file(input_path, output_path, tier=tier)
+        else:
+            safe_print("Usage: claude-memory ccl --encode file.md [--tier 0-3] [-o output.md]")
+    elif "--decode" in args:
+        idx = args.index("--decode")
+        if idx + 1 < len(args):
+            input_path = args[idx + 1]
+            output_path = None
+            if "-o" in args:
+                oidx = args.index("-o")
+                if oidx + 1 < len(args):
+                    output_path = args[oidx + 1]
+            decode_file(input_path, output_path)
+        else:
+            safe_print("Usage: claude-memory ccl --decode file.md [-o output.md]")
+    elif "--analyze" in args:
+        idx = args.index("--analyze")
+        if idx + 1 < len(args):
+            show_analysis(args[idx + 1], tier=tier)
+        else:
+            safe_print("Usage: claude-memory ccl --analyze file.md [--tier 0-3]")
+    elif "--dict" in args:
+        show_dictionary()
+    else:
+        safe_print("Usage: claude-memory ccl [--encode|--decode|--analyze|--dict]")
+        safe_print("")
+        safe_print("  --encode file.md [--tier 0-3] [-o out.md]  Compress a file")
+        safe_print("  --decode file.md [-o out.md]               Expand back to English")
+        safe_print("  --analyze file.md [--tier 0-3]             Show token savings")
+        safe_print("  --dict                                     Show compression dictionary")
+
+
+def cmd_vault(args):
+    """Handle the vault subcommand (optional module)."""
+    from .extras.vault_sync import (
+        init_vault, show_sync_status,
+        sync_to_vault, sync_from_vault, bidirectional_sync,
+    )
+    config = get_config()
+
+    if "--init" in args:
+        idx = args.index("--init")
+        if idx + 1 < len(args):
+            init_vault(args[idx + 1], config=config)
+        else:
+            safe_print("Usage: claude-memory vault --init /path/to/cloud/folder")
+    elif "--status" in args:
+        show_sync_status(config=config)
+    elif "--push" in args:
+        dry_run = "--dry-run" in args
+        sync_to_vault(config=config, dry_run=dry_run)
+    elif "--pull" in args:
+        dry_run = "--dry-run" in args
+        sync_from_vault(config=config, dry_run=dry_run)
+    elif "--sync" in args:
+        dry_run = "--dry-run" in args
+        bidirectional_sync(config=config, dry_run=dry_run)
+    else:
+        safe_print("Usage: claude-memory vault [--status|--push|--pull|--sync|--init]")
+        safe_print("")
+        safe_print("  --init /path     Set vault path (OneDrive, Dropbox, etc.)")
+        safe_print("  --status         Show sync status between local and vault")
+        safe_print("  --push           Push local changes to vault")
+        safe_print("  --pull           Pull vault changes to local")
+        safe_print("  --sync           Bidirectional sync (newer wins)")
+        safe_print("  --dry-run        Add to --push/--pull/--sync to preview")
 
 
 def cmd_search(args):
@@ -209,6 +346,11 @@ def main():
         safe_print("  periodic [--load|--all]     Load/show all periodic context")
         safe_print("  access-stats                Show retrieval & consolidation stats")
         safe_print("")
+        safe_print("Optional modules:")
+        safe_print("  compaction [--watch|...]    Monitor context compaction events")
+        safe_print("  ccl [--encode|...]          Context Compression Language tools")
+        safe_print("  vault [--status|...]        Multi-machine vault sync")
+        safe_print("")
         safe_print("Run 'claude-memory <command>' for detailed usage.")
         sys.exit(0)
 
@@ -229,6 +371,12 @@ def main():
         cmd_periodic(args)
     elif command == "access-stats":
         cmd_access_stats(args)
+    elif command == "compaction":
+        cmd_compaction(args)
+    elif command == "ccl":
+        cmd_ccl(args)
+    elif command == "vault":
+        cmd_vault(args)
     else:
         safe_print(f"Unknown command: {command}")
         safe_print("Run 'claude-memory' for usage.")

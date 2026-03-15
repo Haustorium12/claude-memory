@@ -5,7 +5,7 @@ with open("README.md", "r", encoding="utf-8") as f:
 
 setup(
     name="claude-memory",
-    version="0.1.0",
+    version="0.3.0",
     author="Sean (Haustorium12)",
     description="Persistent hybrid memory for AI coding assistants",
     long_description=long_description,
