@@ -3,9 +3,12 @@
 **Persistent hybrid memory for AI coding assistants.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/) [![PyPI](https://img.shields.io/badge/pypi-claude--memory--hx-orange.svg)](https://pypi.org/project/claude-memory-hx/)
 
 AI coding assistants forget everything between sessions. You explain your architecture on Monday, and by Tuesday it's asking what framework you use. `claude-memory` fixes this by giving your assistant a persistent, searchable memory that loads the right context automatically.
+n```bash
+pip install claude-memory-hx
+```
 
 It combines **vector similarity search** (ChromaDB) with **keyword matching** (BM25-style scoring) and a **biological memory model** -- five mechanisms inspired by how human memory actually works: temporal decay, evergreen exemptions, salience weighting, retrieval strengthening, and consolidation. A **delta-sync indexer** uses SHA-256 hashes to skip unchanged files, making re-indexing fast enough to run on every boot. **Daily logs** and **periodic notes** (weekly/monthly/quarterly/yearly) give each new session immediate context about what happened recently.
 
